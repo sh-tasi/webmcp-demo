@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebMCP 小館｜WebMCP 訂位示範</title>
+<!--
+  想讓沒開 flag 的訪客也能用，可以到 Chrome 來源試用（origin trial）註冊你的網域，
+  把拿到的 token 貼在下面這行，再把註解拿掉：
+  https://developer.chrome.com/origintrials/#/register_trial/4163014905550602241
+-->
+<!-- <meta http-equiv="origin-trial" content="在這裡貼上你的 token"> -->
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2b2622; --muted: #7a6f66;
+    --line: #e7dfd5; --accent: #b4532a; --accent-soft: #f6e4da;
+    --ok: #2f7d4f; --ok-soft: #e1f2e7; --warn: #9a6b00; --warn-soft: #fbf0d4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.6; }
+  header { padding: 28px 20px 12px; max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  h2 { margin: 0 0 12px; font-size: 19px; }
+  .sub { color: var(--muted); margin: 0; }
+  main { max-width: 980px; margin: 0 auto; padding: 8px 20px 48px; display: grid; gap: 16px;
+         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .wide { grid-column: 1 / -1; }
+  .status { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+  .status.ok { background: var(--ok-soft); color: var(--ok); }
+  .status.warn { background: var(--warn-soft); color: var(--warn); }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 8px 0 4px; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=date], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: end; }
+  .row > * { flex: 1; }
+  .slots { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; min-height: 24px; }
+  .slot { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 6px 12px; }
+  .slot.picked { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 13px; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain li { padding: 8px 0; border-bottom: 1px dashed var(--line); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .tag { display: inline-block; font-size: 12px; padding: 0 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); margin-left: 4px; }
+  /* 代理正在填寫或送出宣告式表單時，Chrome 會套用這兩個 pseudo-class */
+  form:tool-form-active { outline: 2px dashed var(--accent); outline-offset: 6px; }
+  form:tool-submit-active { outline: 2px solid var(--accent); outline-offset: 6px; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; max-height: 320px; overflow: auto; background: #1f1b18; color: #eee; border-radius: 8px; padding: 10px; }
+  #log .entry { padding: 6px 0; border-bottom: 1px solid #3a332e; white-space: pre-wrap; word-break: break-all; }
+  #log .who { color: #f3a27c; }
+  .tools code { background: var(--accent-soft); color: var(--accent); padding: 0 6px; border-radius: 6px; }
+  dialog { border: none; border-radius: 14px; padding: 22px; max-width: 380px; width: 92%; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(30, 20, 10, .45); }
+  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>WebMCP 小館</h1>
+  <p class="sub">一間虛構的餐廳，用來示範 WebMCP。你可以自己點畫面訂位，也可以讓瀏覽器裡的 AI 代理呼叫這頁提供的工具。</p>
+  <div id="status" class="status warn">正在檢查瀏覽器是否支援 WebMCP…</div>
+</header>
+
+<main>
+  <!-- 給人用的訂位介面；AI 代理呼叫工具時也會同步更新這裡 -->
+  <section class="card">
+    <h2>訂位</h2>
+    <div class="row">
+      <div>
+        <label for="date">日期</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="party">人數</label>
+        <select id="party"></select>
+      </div>
+    </div>
+    <div style="margin-top:12px"><button id="searchBtn" class="ghost">查詢空位</button></div>
+    <div id="slots" class="slots"></div>
+    <p id="slotMsg" class="hint">選好日期和人數後按「查詢空位」。週一公休。</p>
+    <label for="name">訂位姓名</label>
+    <input type="text" id="name" placeholder="例如：王小明">
+    <div style="margin-top:12px"><button id="bookBtn" disabled>確認訂位</button></div>
+  </section>
+
+  <section class="card">
+    <h2>我的訂位</h2>
+    <ul id="bookings" class="plain"></ul>
+    <p class="hint">訂位只存在這個瀏覽器的 localStorage，不會送到任何伺服器。</p>
+  </section>
+
+  <!-- 宣告式 WebMCP：在原本的表單加上 toolname / tooldescription，代理就能把它當工具用 -->
+  <section class="card">
+    <h2>搜尋菜單</h2>
+    <form id="menuForm"
+          toolname="search_menu"
+          tooldescription="搜尋 WebMCP 小館的菜單。可以用菜名或食材當關鍵字，也可以只看素食。回傳符合的品項、價格和說明。只會讀取資料，不會改變任何東西。"
+          toolautosubmit>
+      <label for="keyword">關鍵字</label>
+      <input type="text" id="keyword" name="keyword" placeholder="例如：牛肉、豆腐、甜點"
+             toolparamdescription="菜名或食材關鍵字，例如：牛肉、豆腐、甜點。留空代表全部品項。">
+      <label><input type="checkbox" name="vegetarian" value="true"
+             toolparamdescription="只想看素食品項時勾選"> 只看素食</label>
+      <div style="margin-top:12px"><button class="ghost">搜尋</button></div>
+    </form>
+    <ul id="menuResults" class="plain" style="margin-top:12px"></ul>
+  </section>
+
+  <section class="card tools">
+    <h2>這頁註冊的工具</h2>
+    <ul class="plain">
+      <li><span><code>get_restaurant_info</code> 營業時間、地址、今天日期</span><span class="tag">唯讀</span></li>
+      <li><span><code>search_availability</code> 查某天某人數的空位</span><span class="tag">唯讀</span></li>
+      <li><span><code>list_my_bookings</code> 列出目前的訂位</span><span class="tag">唯讀</span></li>
+      <li><span><code>book_table</code> 訂位，需要你在頁面上按確認</span><span class="tag">有後果</span></li>
+      <li><span><code>cancel_booking</code> 取消訂位，需要你按確認</span><span class="tag">有後果</span></li>
+      <li><span><code>search_menu</code> 搜尋菜單（宣告式表單）</span><span class="tag">唯讀</span></li>
+    </ul>
+  </section>
+
+  <section class="card wide">
+    <h2>工具呼叫紀錄</h2>
+    <p class="hint">每次工具被呼叫都會記在這裡，方便確認 AI 代理到底有沒有真的用工具、帶了什麼參數。</p>
+    <div id="log"><div class="entry">（還沒有任何呼叫）</div></div>
+  </section>
+</main>
+
+<!-- 有後果的動作一律由網站自己跳出確認，不交給模型決定 -->
+<dialog id="confirmDialog">
+  <h2 id="confirmTitle">AI 代理想幫你訂位</h2>
+  <div id="confirmBody"></div>
+  <div class="actions">
+    <button id="confirmNo" class="ghost">不要</button>
+    <button id="confirmYes">確認</button>
+  </div>
+</dialog>
+
+<script>
+// ---------- 假資料 ----------
+const RESTAURANT = {
+  name: 'WebMCP 小館（虛構示範餐廳）',
+  address: '台北市示範區範例路 1 號',
+  hours: '午餐 11:30–14:00、晚餐 17:30–21:00（最後入座時間）',
+  closed: '每週一公休',
+  maxPartySize: 8,
+};
+const SLOTS = ['11:30', '12:00', '12:30', '13:00', '13:30', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30'];
+const TABLES = { 2: 4, 4: 3, 6: 1, 8: 1 }; // 幾人桌: 幾張
+const MENU = [
+  { name: '慢燉紅燒牛肉麵', price: 280, veg: false, desc: '牛腱燉六小時，湯頭偏甜' },
+  { name: '麻婆豆腐', price: 180, veg: false, desc: '豬絞肉、花椒，小辣' },
+  { name: '香菇素麻婆豆腐', price: 180, veg: true, desc: '用香菇末取代絞肉' },
+  { name: '三杯雞', price: 260, veg: false, desc: '九層塔、麻油、米酒' },
+  { name: '鹽酥杏鮑菇', price: 150, veg: true, desc: '胡椒鹽、炸九層塔' },
+  { name: '蒜炒高麗菜', price: 120, veg: true, desc: '當季高山高麗菜' },
+  { name: '剝皮辣椒雞湯', price: 320, veg: false, desc: '兩到三人份' },
+  { name: '黑糖豆花', price: 80, veg: true, desc: '甜點，可選冰或熱' },
+  { name: '桂花烏龍奶酪', price: 90, veg: true, desc: '甜點，奶素' },
+];
+
+// ---------- 小工具 ----------
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+const parseDate = (s) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getMonth() === m - 1 ? dt : null;
+};
+const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+// ---------- 訂位資料（存在 localStorage）----------
+const STORE_KEY = 'webmcp-demo-bookings';
+const loadBookings = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } };
+const saveBookings = (list) => localStorage.setItem(STORE_KEY, JSON.stringify(list));
+
+function tableSizeFor(party) {
+  return Object.keys(TABLES).map(Number).sort((a, b) => a - b).find((size) => size >= party);
+}
+
+// 同一天、同時段、同桌型的「其他客人」用 hash 固定產生，所以每次查都一樣
+function freeTables(date, slot, size) {
+  const cap = TABLES[size];
+  const dinner = slot >= '17:30';
+  const others = Math.min(cap, hash(`${date}|${slot}|${size}`) % (cap + 1) + (dinner ? 1 : 0));
+  const mine = loadBookings().filter((b) => b.date === date && b.time === slot && tableSizeFor(b.partySize) === size).length;
+  return Math.max(0, cap - others - mine);
+}
+
+function checkAvailability(date, partySize) {
+  const d = parseDate(date);
+  if (!d) return { ok: false, reason: '日期格式要是 YYYY-MM-DD' };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (d < today) return { ok: false, reason: '不能訂過去的日期' };
+  if (d.getDay() === 1) return { ok: false, reason: `${date} 是週一，公休` };
+  if (!Number.isInteger(partySize) || partySize < 1) return { ok: false, reason: '人數要是 1 以上的整數' };
+  if (partySize > RESTAURANT.maxPartySize) return { ok: false, reason: `超過 ${RESTAURANT.maxPartySize} 人請直接來電` };
+  const size = tableSizeFor(partySize);
+  const available = SLOTS.filter((s) => freeTables(date, s, size) > 0);
+  return { ok: true, date, weekday: `週${WEEKDAYS[d.getDay()]}`, partySize, tableSize: size, availableTimes: available };
+}
+
+// ---------- 畫面 ----------
+let pickedSlot = null;
+
+function syncForm(date, partySize) {
+  if (parseDate(date)) $('date').value = date;
+  if (Number.isInteger(partySize) && partySize >= 1 && partySize <= RESTAURANT.maxPartySize) $('party').value = String(partySize);
+}
+
+function renderSlots(result) {
+  const box = $('slots'); box.innerHTML = ''; pickedSlot = null; $('bookBtn').disabled = true;
+  if (!result.ok) { $('slotMsg').textContent = result.reason; return; }
+  if (!result.availableTimes.length) { $('slotMsg').textContent = `${result.date}（${result.weekday}）${result.partySize} 位已客滿`; return; }
+  $('slotMsg').textContent = `${result.date}（${result.weekday}）${result.partySize} 位，可訂時段：`;
+  for (const t of result.availableTimes) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'slot'; b.textContent = t;
+    b.onclick = () => pickSlot(t);
+    box.appendChild(b);
+  }
+}
+function pickSlot(t) {
+  pickedSlot = t;
+  for (const b of $('slots').children) b.classList.toggle('picked', b.textContent === t);
+  $('bookBtn').disabled = false;
+}
+function renderBookings() {
+  const ul = $('bookings'); ul.innerHTML = '';
+  const list = loadBookings();
+  if (!list.length) { ul.innerHTML = '<li class="hint">目前沒有訂位</li>'; return; }
+  for (const b of list) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = `${b.date} ${b.time}｜${b.partySize} 位｜${b.name}（${b.id}）`;
+    const btn = document.createElement('button');
+    btn.className = 'ghost'; btn.textContent = '取消';
+    btn.onclick = () => { removeBooking(b.id); log('使用者', 'cancel_booking（手動）', { bookingId: b.id }, '已取消'); };
+    li.append(span, btn); ul.appendChild(li);
+  }
+}
+function renderMenu(items) {
+  const ul = $('menuResults'); ul.innerHTML = '';
+  if (!items.length) { ul.innerHTML = '<li class="hint">找不到符合的品項</li>'; return; }
+  for (const m of items) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span></span><span>NT$${m.price}</span>`;
+    li.firstChild.textContent = `${m.name}${m.veg ? '（素）' : ''}：${m.desc}`;
+    ul.appendChild(li);
+  }
+}
+
+function log(who, tool, input, output) {
+  const box = $('log');
+  if (box.firstChild && box.firstChild.textContent.startsWith('（還沒有')) box.innerHTML = '';
+  const div = document.createElement('div'); div.className = 'entry';
+  const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+  const out = typeof output === 'string' ? output : JSON.stringify(output);
+  div.innerHTML = `<span class="who"></span>\n`;
+  div.firstChild.textContent = `[${time}] ${who} → ${tool}`;
+  div.append(`輸入：${JSON.stringify(input)}\n結果：${out.length > 400 ? out.slice(0, 400) + '…' : out}`);
+  box.prepend(div);
+}
+
+// ---------- 確認視窗：有後果的動作一定要使用者親手按 ----------
+function askUser(title, lines, signal) {
+  const dlg = $('confirmDialog');
+  if (dlg.open) return Promise.resolve(false);
+  $('confirmTitle').textContent = title;
+  $('confirmBody').innerHTML = '';
+  for (const line of lines) { const p = document.createElement('p'); p.textContent = line; $('confirmBody').appendChild(p); }
+  dlg.showModal();
+  return new Promise((resolve) => {
+    const done = (answer) => { dlg.close(); $('confirmYes').onclick = $('confirmNo').onclick = null; resolve(answer); };
+    $('confirmYes').onclick = () => done(true);
+    $('confirmNo').onclick = () => done(false);
+    dlg.oncancel = (e) => { e.preventDefault(); done(false); };
+    signal?.addEventListener('abort', () => done(false), { once: true });
+  });
+}
+
+function addBooking({ date, time, partySize, name }) {
+  const id = 'B' + Date.now().toString(36).toUpperCase();
+  const list = loadBookings(); list.push({ id, date, time, partySize, name }); saveBookings(list);
+  renderBookings();
+  return id;
+}
+function removeBooking(id) {
+  const list = loadBookings();
+  const next = list.filter((b) => b.id !== id);
+  saveBookings(next); renderBookings();
+  return next.length !== list.length;
+}
+
+// ---------- 手動操作 ----------
+function initForm() {
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  $('date').value = isoDate(tomorrow);
+  $('date').min = isoDate(new Date());
+  for (let i = 1; i <= RESTAURANT.maxPartySize; i++) $('party').add(new Option(`${i} 位`, i, i === 2, i === 2));
+  $('searchBtn').onclick = () => renderSlots(checkAvailability($('date').value, Number($('party').value)));
+  $('bookBtn').onclick = () => {
+    const name = $('name').value.trim();
+    if (!name) { $('slotMsg').textContent = '請先填訂位姓名'; return; }
+    const date = $('date').value, partySize = Number($('party').value);
+    if (!checkAvailability(date, partySize).availableTimes?.includes(pickedSlot)) { $('slotMsg').textContent = '這個時段剛被訂走了，請重新查詢'; return; }
+    const id = addBooking({ date, time: pickedSlot, partySize, name });
+    log('使用者', 'book_table（手動）', { date, time: pickedSlot, partySize, name }, `訂位成功 ${id}`);
+    renderSlots(checkAvailability(date, partySize));
+  };
+  $('menuForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const keyword = (fd.get('keyword') || '').toString().trim();
+    const vegetarian = fd.get('vegetarian') === 'true';
+    const items = MENU.filter((m) => (!vegetarian || m.veg) && (!keyword || (m.name + m.desc).includes(keyword)));
+    renderMenu(items);
+    const result = JSON.stringify(items.map(({ name, price, veg, desc }) => ({ name, price, vegetarian: veg, desc })));
+    // e.agentInvoked 代表這次送出是 AI 代理觸發的；用 respondWith 把結果交回給代理
+    if (e.agentInvoked) {
+      log('AI 代理', 'search_menu（宣告式）', { keyword, vegetarian }, result);
+      e.respondWith(Promise.resolve(result));
+    }
+  });
+  renderBookings();
+  renderMenu(MENU);
+}
+
+// ---------- WebMCP：命令式註冊工具 ----------
+// 測試環境：Chrome 152 以後的入口是 document.modelContext（舊版 navigator.modelContext 已移除）
+const TOOLS = [
+  {
+    name: 'get_restaurant_info',
+    description: '取得 WebMCP 小館的基本資訊：地址、營業時間、公休日、可接受的最大人數，以及今天的日期和星期。使用者說「明天」「這週六」之類的相對日期時，先用這個工具確認今天是哪一天。',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async execute() {
+      const now = new Date();
+      return JSON.stringify({ ...RESTAURANT, today: isoDate(now), todayWeekday: `週${WEEKDAYS[now.getDay()]}` });
+    },
+  },
+  {
+    name: 'search_availability',
+    description: '查詢指定日期、指定人數還有哪些時段可以訂位。只會查詢，不會訂位。查詢結果也會顯示在頁面上讓使用者看到。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: '日期，格式 YYYY-MM-DD' },
+        partySize: { type: 'integer', minimum: 1, maximum: 8, description: '用餐人數' },
+      },
+      required: ['date', 'partySize'],
+    },
+    annotations: { readOnlyHint: true },
+    async execute({ date, partySize }) {
+      const result = checkAvailability(date, Number(partySize));
+      // 同步畫面，讓使用者看得到代理查了什麼
+      syncForm(date, Number(partySize));
+      renderSlots(result);
+      return JSON.stringify(result);
+    },
+  },
+  {
+    name: 'list_my_bookings',
+    description: '列出使用者目前在這個瀏覽器裡的所有訂位，包含訂位編號、日期、時間、人數和姓名。',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async execute() {
+      return JSON.stringify(loadBookings());
+    },
+  },
+  {
+    name: 'book_table',
+    description: '幫使用者訂位。會在頁面上跳出確認視窗，使用者按下「確認」才會真的訂位；按「不要」就不會訂。只有在使用者明確要求訂位時才使用，如果使用者只是想查空位，請用 search_availability。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: '日期，格式 YYYY-MM-DD' },
+        time: { type: 'string', description: '時段，例如 18:30，必須是 search_availability 回傳的可訂時段' },
+        partySize: { type: 'integer', minimum: 1, maximum: 8, description: '用餐人數' },
+        name: { type: 'string', description: '訂位姓名' },
+      },
+      required: ['date', 'time', 'partySize', 'name'],
+    },
+    annotations: { consequentialHint: true },
+    async execute({ date, time, partySize, name }, { signal } = {}) {
+      partySize = Number(partySize);
+      const check = checkAvailability(date, partySize);
+      if (!check.ok) return `無法訂位：${check.reason}`;
+      if (!check.availableTimes.includes(time)) return `無法訂位：${date} ${time} 沒有 ${partySize} 人的空位。可訂時段：${check.availableTimes.join('、') || '無'}`;
+      if (!name || !String(name).trim()) return '無法訂位：缺少訂位姓名';
+      const ok = await askUser('AI 代理想幫你訂位', [`日期：${date}（${check.weekday}）`, `時間：${time}`, `人數：${partySize} 位`, `姓名：${name}`], signal);
+      if (!ok) return '使用者沒有確認，未訂位。';
+      const id = addBooking({ date, time, partySize, name: String(name).trim() });
+      syncForm(date, partySize);
+      renderSlots(checkAvailability(date, partySize));
+      return `訂位成功，編號 ${id}：${date} ${time}，${partySize} 位，${name}`;
+    },
+  },
+  {
+    name: 'cancel_booking',
+    description: '取消一筆訂位。會在頁面上跳出確認視窗，使用者按下「確認」才會取消。需要訂位編號，可以先用 list_my_bookings 查。',
+    inputSchema: {
+      type: 'object',
+      properties: { bookingId: { type: 'string', description: '訂位編號，例如 B1A2B3C' } },
+      required: ['bookingId'],
+    },
+    annotations: { consequentialHint: true },
+    async execute({ bookingId }, { signal } = {}) {
+      const b = loadBookings().find((x) => x.id === bookingId);
+      if (!b) return `找不到編號 ${bookingId} 的訂位`;
+      const ok = await askUser('AI 代理想取消訂位', [`${b.date} ${b.time}｜${b.partySize} 位｜${b.name}`], signal);
+      if (!ok) return '使用者沒有確認，訂位保留。';
+      removeBooking(bookingId);
+      return `已取消訂位 ${bookingId}`;
+    },
+  },
+];
+
+// 包一層：每次被代理呼叫都記錄下來
+function withLog(tool) {
+  return {
+    ...tool,
+    async execute(input = {}, options = {}) {
+      try {
+        const out = await tool.execute(input, options);
+        log('AI 代理', tool.name, input, out);
+        return out;
+      } catch (err) {
+        log('AI 代理', tool.name, input, `錯誤：${err.message}`);
+        throw err;
+      }
+    },
+  };
+}
+
+const toolsController = new AbortController(); // 呼叫 toolsController.abort() 就會取消註冊全部工具
+
+async function registerWebMCP() {
+  const status = $('status');
+  // 對照組：網址加上 ?webmcp=off 就不提供任何工具，方便比較「有工具」和「只有畫面」的差別
+  if (new URLSearchParams(location.search).get('webmcp') === 'off') {
+    const form = $('menuForm');
+    for (const attr of ['toolname', 'tooldescription', 'toolautosubmit']) form.removeAttribute(attr);
+    status.className = 'status warn';
+    status.textContent = '對照組模式：這頁目前沒有提供任何 WebMCP 工具，代理只能自己操作畫面。拿掉網址的 ?webmcp=off 就會恢復。';
+    return;
+  }
+  if (!('modelContext' in document)) {
+    status.className = 'status warn';
+    status.innerHTML = '這個瀏覽器還沒有 <code>document.modelContext</code>。請用 Chrome 開啟 <code>chrome://flags/#enable-webmcp-testing</code>，設為 Enabled 後重新啟動；或在網站加上來源試用 token。畫面上的功能照樣可以手動使用。';
+    return;
+  }
+  const done = [];
+  for (const tool of TOOLS) {
+    try {
+      await document.modelContext.registerTool(withLog(tool), { signal: toolsController.signal });
+      done.push(tool.name);
+    } catch (err) {
+      console.error('registerTool 失敗', tool.name, err);
+    }
+  }
+  status.className = done.length ? 'status ok' : 'status warn';
+  status.textContent = done.length
+    ? `WebMCP 已啟用：註冊了 ${done.length} 個命令式工具，加上 1 個宣告式表單工具（search_menu）。打開 Model Context Tool Inspector 擴充功能就能看到。`
+    : 'document.modelContext 存在，但工具註冊失敗，請看 DevTools Console。';
+}
+
+initForm();
+registerWebMCP();
+</script>
+</body>
+</html>
