@@ -324,7 +324,7 @@ function initForm() {
     const result = JSON.stringify(items.map(({ name, price, veg, desc }) => ({ name, price, vegetarian: veg, desc })));
     // e.agentInvoked 代表這次送出是 AI 代理觸發的；用 respondWith 把結果交回給代理
     if (e.agentInvoked) {
-      log('AI 代理', 'search_menu（宣告式）', { keyword, vegetarian }, result);
+      log('WebMCP','search_menu（宣告式）', { keyword, vegetarian }, result);
       e.respondWith(Promise.resolve(result));
     }
   });
@@ -429,10 +429,10 @@ function withLog(tool) {
     async execute(input = {}, options = {}) {
       try {
         const out = await tool.execute(input, options);
-        log('AI 代理', tool.name, input, out);
+        log('WebMCP',tool.name, input, out);
         return out;
       } catch (err) {
-        log('AI 代理', tool.name, input, `錯誤：${err.message}`);
+        log('WebMCP',tool.name, input, `錯誤：${err.message}`);
         throw err;
       }
     },
