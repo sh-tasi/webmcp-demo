@@ -1,0 +1,267 @@
+/* WebMCP 小館的樣式。跟 WebMCP 無關，只有最後一段的 :tool-form-active 是 WebMCP 專用的。 */
+
+:root {
+  --bg: #faf7f2;
+  --card: #ffffff;
+  --ink: #2b2622;
+  --muted: #7a6f66;
+  --line: #e7dfd5;
+  --accent: #b4532a;
+  --accent-soft: #f6e4da;
+  --ok: #2f7d4f;
+  --ok-soft: #e1f2e7;
+  --warn: #9a6b00;
+  --warn-soft: #fbf0d4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+}
+
+/* ---------- 版面 ---------- */
+
+.page-header {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 20px 12px;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--muted);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 8px 20px 48px;
+}
+
+.card {
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.card.wide {
+  grid-column: 1 / -1;
+}
+
+/* ---------- 狀態列 ---------- */
+
+.status {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.status.ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.status.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* ---------- 表單 ---------- */
+
+label {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input[type="text"],
+input[type="date"],
+select {
+  width: 100%;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.field-row {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.field-row > * {
+  flex: 1;
+}
+
+.button-row {
+  margin-top: 12px;
+}
+
+button {
+  padding: 8px 14px;
+  color: #fff;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.ghost {
+  color: var(--accent);
+  background: #fff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- 可訂時段 ---------- */
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 24px;
+  margin: 12px 0;
+}
+
+.slot {
+  padding: 6px 12px;
+  color: var(--ink);
+  background: #fff;
+  border-color: var(--line);
+}
+
+.slot.picked {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ---------- 清單（我的訂位、菜單、工具列表） ---------- */
+
+.plain-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.plain-list code {
+  padding: 0 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+
+/* ---------- 工具呼叫紀錄 ---------- */
+
+.log {
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12.5px;
+  color: #eee;
+  background: #1f1b18;
+  border-radius: 8px;
+}
+
+.log-entry {
+  padding: 6px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-bottom: 1px solid #3a332e;
+}
+
+.log-heading {
+  color: #f3a27c;
+}
+
+/* ---------- 確認視窗 ---------- */
+
+dialog {
+  width: 92%;
+  max-width: 380px;
+  padding: 22px;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+dialog::backdrop {
+  background: rgba(30, 20, 10, 0.45);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---------- WebMCP：AI 正在填寫、送出宣告式表單時，Chrome 會套用這兩個 pseudo-class ---------- */
+
+form:tool-form-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+}
+
+form:tool-submit-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
